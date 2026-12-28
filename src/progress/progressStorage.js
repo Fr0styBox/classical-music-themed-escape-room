@@ -1,4 +1,7 @@
 export const PROGRESS_STORAGE_KEY = 'classical-music-escape-room-progress'
+
+// Raise this when the save gains a field. Older saves are still loaded, so give
+// the new field a default for when a save doesn't have it.
 export const PROGRESS_VERSION = 1
 
 export const SAVE_RESULT = {
@@ -9,12 +12,15 @@ export const SAVE_RESULT = {
   NEWER_SAVE: 'newer-save',
 }
 
-function isSavedProgress(value) {
+// The tests pass currentVersion, to act as a later version of the game.
+export function isSavedProgress(value, currentVersion = PROGRESS_VERSION) {
   return (
     value !== null &&
     typeof value === 'object' &&
     !Array.isArray(value) &&
-    value.version === PROGRESS_VERSION &&
+    Number.isInteger(value.version) &&
+    value.version >= 1 &&
+    value.version <= currentVersion &&
     Array.isArray(value.solvedPuzzleIds) &&
     value.solvedPuzzleIds.every((puzzleId) => typeof puzzleId === 'string')
   )

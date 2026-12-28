@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  isSavedProgress,
   loadSolvedPuzzleIds,
   PROGRESS_STORAGE_KEY,
   PROGRESS_VERSION,
@@ -38,6 +39,25 @@ function savedProgress(overrides = {}) {
     ...overrides,
   })
 }
+
+describe('isSavedProgress', () => {
+  it('accepts saves up to the current version', () => {
+    const save = { solvedPuzzleIds: ['key-signature'] }
+
+    expect(isSavedProgress({ ...save, version: 1 }, 2)).toBe(true)
+    expect(isSavedProgress({ ...save, version: 2 }, 2)).toBe(true)
+    expect(isSavedProgress({ ...save, version: 3 }, 2)).toBe(false)
+  })
+
+  it.each([
+    ['0', 0],
+    ['a string', '1'],
+    ['not a whole number', 1.5],
+    ['missing', undefined],
+  ])('rejects a save whose version is %s', (_label, version) => {
+    expect(isSavedProgress({ version, solvedPuzzleIds: [] }, 2)).toBe(false)
+  })
+})
 
 describe('loadSolvedPuzzleIds', () => {
   it('returns an empty list when nothing has been saved', () => {
