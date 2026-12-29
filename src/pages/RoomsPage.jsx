@@ -16,6 +16,7 @@ function RoomsPage() {
   const cancelButtonRef = useRef(null)
   const resetButtonRef = useRef(null)
   const confirmationRef = useRef(null)
+  const isResettingRef = useRef(false)
 
   const closeConfirmation = useCallback(() => {
     confirmationRef.current?.close()
@@ -23,17 +24,26 @@ function RoomsPage() {
     resetButtonRef.current?.focus()
   }, [])
 
-  const confirmReset = () => {
-    // Only delete a newer save if the popup has already warned about it.
-    const result = reset({ deleteNewerSave: isNewerSave })
-
-    if (result === SAVE_RESULT.NEWER_SAVE) {
-      // The popup now shows the warning, so let the player choose again.
-      cancelButtonRef.current?.focus()
+  const confirmReset = async () => {
+    if (isResettingRef.current) {
       return
     }
 
-    closeConfirmation()
+    isResettingRef.current = true
+    try {
+      // Only delete a newer save if the popup has already warned about it.
+      const result = await reset({ deleteNewerSave: isNewerSave })
+
+      if (result === SAVE_RESULT.NEWER_SAVE) {
+        // The popup now shows the warning, so let the player choose again.
+        cancelButtonRef.current?.focus()
+        return
+      }
+
+      closeConfirmation()
+    } finally {
+      isResettingRef.current = false
+    }
   }
 
   useEffect(() => {
