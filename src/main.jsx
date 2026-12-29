@@ -6,6 +6,9 @@ import './index.css'
 import App from './App.jsx'
 import ScrollToTop from './components/ScrollToTop.jsx'
 import GameProgressProvider from './progress/GameProgressProvider.jsx'
+import { registerPreloadErrorReload } from './preloadErrorReload.js'
+
+registerPreloadErrorReload()
 
 const root = document.getElementById('root')
 
