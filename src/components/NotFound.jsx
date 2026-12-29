@@ -15,7 +15,7 @@ function NotFound() {
           <span>♫</span>
           <span>♪</span>
         </div>
-        <h1 id="not-found-title" className={styles.title}>
+        <h1 tabIndex={-1} id="not-found-title" className={styles.title}>
           This page is out of tune
         </h1>
         <p className={styles.message}>

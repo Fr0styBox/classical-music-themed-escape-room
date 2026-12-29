@@ -20,7 +20,7 @@ function ComingSoon() {
           <>
             <span className={styles.comingSoonLabel}>Coming soon</span>
 
-            <h1>{room.title} is coming soon!</h1>
+            <h1 tabIndex={-1}>{room.title} is coming soon!</h1>
 
             <SaveWarning saveResult={saveResult} />
 
@@ -37,7 +37,7 @@ function ComingSoon() {
           <>
             <span className={styles.comingSoonLabel}>Room not found</span>
 
-            <h1>No such room exists</h1>
+            <h1 tabIndex={-1}>No such room exists</h1>
 
             <p className={styles.comingSoonMessage}>
               Sorry, we couldn't find the room you're looking for.
