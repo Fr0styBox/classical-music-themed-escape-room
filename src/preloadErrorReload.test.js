@@ -114,7 +114,7 @@ describe('registerPreloadErrorReload', () => {
     expect(fakeWindowB.location.reload).toHaveBeenCalledOnce()
   })
 
-  it('still reloads without throwing when sessionStorage is blocked', () => {
+  it("doesn't reload when sessionStorage is blocked", () => {
     const blockedStorage = {
       getItem() {
         throw new Error('Storage is blocked')
@@ -128,11 +128,11 @@ describe('registerPreloadErrorReload', () => {
 
     registerPreloadErrorReload(fakeWindow, { now: () => 30_000 })
     expect(() => fakeWindow.dispatch('vite:preloadError', event)).not.toThrow()
-    expect(fakeWindow.location.reload).toHaveBeenCalledOnce()
-    expect(event.preventDefault).toHaveBeenCalledOnce()
+    expect(fakeWindow.location.reload).not.toHaveBeenCalled()
+    expect(event.preventDefault).not.toHaveBeenCalled()
   })
 
-  it('still reloads without throwing when accessing sessionStorage throws', () => {
+  it("doesn't reload when accessing sessionStorage throws", () => {
     const fakeWindow = createFakeWindow()
     Object.defineProperty(fakeWindow, 'sessionStorage', {
       get() {
@@ -143,8 +143,82 @@ describe('registerPreloadErrorReload', () => {
 
     registerPreloadErrorReload(fakeWindow, { now: () => 30_000 })
     expect(() => fakeWindow.dispatch('vite:preloadError', event)).not.toThrow()
-    expect(fakeWindow.location.reload).toHaveBeenCalledOnce()
-    expect(event.preventDefault).toHaveBeenCalledOnce()
+    expect(fakeWindow.location.reload).not.toHaveBeenCalled()
+    expect(event.preventDefault).not.toHaveBeenCalled()
+  })
+
+  it("doesn't reload when sessionStorage.setItem throws", () => {
+    const errors = [
+      Object.assign(new Error('Storage is blocked'), {
+        name: 'SecurityError',
+      }),
+      Object.assign(new Error('Storage quota exceeded'), {
+        name: 'QuotaExceededError',
+      }),
+    ]
+
+    for (const error of errors) {
+      const storage = {
+        getItem() {
+          return null
+        },
+        setItem() {
+          throw error
+        },
+      }
+      const fakeWindow = createFakeWindow({ storage })
+      const event = { preventDefault: vi.fn() }
+
+      registerPreloadErrorReload(fakeWindow, { now: () => 30_000 })
+      expect(() =>
+        fakeWindow.dispatch('vite:preloadError', event),
+      ).not.toThrow()
+      expect(fakeWindow.location.reload).not.toHaveBeenCalled()
+      expect(event.preventDefault).not.toHaveBeenCalled()
+    }
+  })
+
+  it("doesn't reload when sessionStorage.getItem throws", () => {
+    const setItem = vi.fn()
+    const storage = {
+      getItem() {
+        throw new Error('SecurityError')
+      },
+      setItem,
+    }
+    const fakeWindow = createFakeWindow({ storage })
+    const event = { preventDefault: vi.fn() }
+
+    registerPreloadErrorReload(fakeWindow, { now: () => 30_000 })
+    expect(() => fakeWindow.dispatch('vite:preloadError', event)).not.toThrow()
+    expect(setItem).not.toHaveBeenCalled()
+    expect(fakeWindow.location.reload).not.toHaveBeenCalled()
+    expect(event.preventDefault).not.toHaveBeenCalled()
+  })
+
+  it("doesn't reload when sessionStorage is missing or incomplete", () => {
+    const cases = [
+      () => {
+        const fakeWindow = createFakeWindow()
+        delete fakeWindow.sessionStorage
+        return fakeWindow
+      },
+      () => createFakeWindow({ storage: null }),
+      () => createFakeWindow({ storage: { getItem: () => null } }),
+      () => createFakeWindow({ storage: { setItem: vi.fn() } }),
+    ]
+
+    for (const makeWindow of cases) {
+      const fakeWindow = makeWindow()
+      const event = { preventDefault: vi.fn() }
+
+      registerPreloadErrorReload(fakeWindow, { now: () => 30_000 })
+      expect(() =>
+        fakeWindow.dispatch('vite:preloadError', event),
+      ).not.toThrow()
+      expect(fakeWindow.location.reload).not.toHaveBeenCalled()
+      expect(event.preventDefault).not.toHaveBeenCalled()
+    }
   })
 
   it('returns an unregister function that removes the listener', () => {
