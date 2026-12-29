@@ -1,5 +1,9 @@
 export const PROGRESS_STORAGE_KEY = 'classical-music-escape-room-progress'
 
+// Keep this lock name the same across future save versions so an older tab
+// and a newer tab wait for each other instead of racing on the save.
+export const PROGRESS_LOCK_NAME = 'classical-music-escape-room-progress'
+
 // Raise this when the save gains a field. Older saves are still loaded, so give
 // the new field a default for when a save doesn't have it.
 export const PROGRESS_VERSION = 1
@@ -47,7 +51,23 @@ export function loadSolvedPuzzleIds(storage) {
   }
 }
 
-export function saveSolvedPuzzleIds(solvedPuzzleIds, storage) {
+async function withProgressLock(operation, locks) {
+  let lockManager
+
+  try {
+    lockManager = locks === undefined ? globalThis.navigator?.locks : locks
+  } catch {
+    lockManager = null
+  }
+
+  if (typeof lockManager?.request === 'function') {
+    return lockManager.request(PROGRESS_LOCK_NAME, () => operation())
+  }
+
+  return operation()
+}
+
+function writeSolvedPuzzleIds(solvedPuzzleIds, storage) {
   try {
     const store = storage ?? globalThis.localStorage
     const saved = store.getItem(PROGRESS_STORAGE_KEY)
@@ -80,17 +100,64 @@ export function saveSolvedPuzzleIds(solvedPuzzleIds, storage) {
   }
 }
 
+export async function saveSolvedPuzzleIds(solvedPuzzleIds, storage, locks) {
+  try {
+    return await withProgressLock(
+      () => writeSolvedPuzzleIds(solvedPuzzleIds, storage),
+      locks,
+    )
+  } catch {
+    return SAVE_RESULT.FAILED
+  }
+}
+
 // A newer save is left alone unless deleteNewerSave is true. Only pass that once
 // the player has been warned that it will be deleted.
-export function resetSave({ deleteNewerSave = false } = {}, storage) {
-  if (deleteNewerSave) {
-    try {
-      const store = storage ?? globalThis.localStorage
-      store.removeItem(PROGRESS_STORAGE_KEY)
-    } catch {
-      // Storage is blocked, which saving reports below.
-    }
-  }
+export async function resetSave(
+  { deleteNewerSave = false } = {},
+  storage,
+  locks,
+) {
+  try {
+    return await withProgressLock(() => {
+      if (deleteNewerSave) {
+        try {
+          const store = storage ?? globalThis.localStorage
+          store.removeItem(PROGRESS_STORAGE_KEY)
+        } catch {
+          // Storage is blocked, which saving reports below.
+        }
+      }
 
-  return saveSolvedPuzzleIds([], storage)
+      return writeSolvedPuzzleIds([], storage)
+    }, locks)
+  } catch {
+    return SAVE_RESULT.FAILED
+  }
+}
+
+export function createSaveQueue() {
+  let pending = Promise.resolve()
+  let latestId = 0
+
+  return function enqueue(task, { skipIfStale = false, onLatestResult } = {}) {
+    const requestId = ++latestId
+
+    const run = pending.then(async () => {
+      if (skipIfStale && requestId !== latestId) {
+        return null
+      }
+
+      const result = await task()
+
+      if (requestId === latestId) {
+        onLatestResult?.(result)
+      }
+
+      return result
+    })
+
+    pending = run.catch(() => {})
+    return run
+  }
 }

@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import rooms from '../data/rooms'
 import { isRoomUnlocked as isRoomUnlockedInCore } from './progress'
 import {
+  createSaveQueue,
   loadSolvedPuzzleIds,
   resetSave,
   SAVE_RESULT,
@@ -12,10 +13,26 @@ import GameProgressContext from './useGameProgress'
 function GameProgressProvider({ children }) {
   const [solvedPuzzleIds, setSolvedPuzzleIds] = useState(loadSolvedPuzzleIds)
   const [saveResult, setSaveResult] = useState(SAVE_RESULT.SAVED)
+  const [enqueueSave] = useState(createSaveQueue)
+  const isMountedRef = useRef(true)
 
   useEffect(() => {
-    setSaveResult(saveSolvedPuzzleIds(solvedPuzzleIds))
-  }, [solvedPuzzleIds])
+    isMountedRef.current = true
+    return () => {
+      isMountedRef.current = false
+    }
+  }, [])
+
+  useEffect(() => {
+    enqueueSave(() => saveSolvedPuzzleIds(solvedPuzzleIds), {
+      skipIfStale: true,
+      onLatestResult: (result) => {
+        if (isMountedRef.current) {
+          setSaveResult(result)
+        }
+      },
+    })
+  }, [enqueueSave, solvedPuzzleIds])
 
   const solve = useCallback((puzzleId) => {
     setSolvedPuzzleIds((current) =>
@@ -23,18 +40,26 @@ function GameProgressProvider({ children }) {
     )
   }, [])
 
-  const reset = useCallback((options) => {
-    const result = resetSave(options)
-    setSaveResult(result)
+  const reset = useCallback(
+    async (options) => {
+      const result = await enqueueSave(() => resetSave(options), {
+        onLatestResult: (latestResult) => {
+          if (isMountedRef.current) {
+            setSaveResult(latestResult)
+          }
+        },
+      })
 
-    // Another tab may have saved from a newer version since the last save here.
-    // That save isn't cleared, so don't make it look as if it was.
-    if (result !== SAVE_RESULT.NEWER_SAVE) {
-      setSolvedPuzzleIds([])
-    }
+      // Another tab may have saved from a newer version since the last save here.
+      // That save isn't cleared, so don't make it look as if it was.
+      if (isMountedRef.current && result !== SAVE_RESULT.NEWER_SAVE) {
+        setSolvedPuzzleIds([])
+      }
 
-    return result
-  }, [])
+      return result
+    },
+    [enqueueSave],
+  )
 
   const value = useMemo(() => {
     const isSolved = (puzzleId) => solvedPuzzleIds.includes(puzzleId)
