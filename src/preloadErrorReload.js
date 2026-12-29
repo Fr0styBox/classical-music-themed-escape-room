@@ -12,17 +12,25 @@ export function registerPreloadErrorReload(
 
   const handlePreloadError = (event) => {
     const currentTime = now()
+    let storage
     let lastReloadAt = Number.NaN
 
     try {
-      const saved = targetWindow.sessionStorage?.getItem(
-        PRELOAD_RELOAD_STORAGE_KEY,
-      )
+      storage = targetWindow.sessionStorage
+      if (
+        !storage ||
+        typeof storage.getItem !== 'function' ||
+        typeof storage.setItem !== 'function'
+      ) {
+        return
+      }
+      const saved = storage.getItem(PRELOAD_RELOAD_STORAGE_KEY)
       if (saved !== null && saved !== undefined) {
         lastReloadAt = Number(saved)
       }
     } catch {
-      // Storage can be blocked; continue without reading the last reload time.
+      // Without reading sessionStorage, we can't enforce the cooldown, so don't reload.
+      return
     }
 
     const elapsed = currentTime - lastReloadAt
@@ -31,12 +39,10 @@ export function registerPreloadErrorReload(
     }
 
     try {
-      targetWindow.sessionStorage?.setItem(
-        PRELOAD_RELOAD_STORAGE_KEY,
-        String(currentTime),
-      )
+      storage.setItem(PRELOAD_RELOAD_STORAGE_KEY, String(currentTime))
     } catch {
-      // Storage can be blocked; still reload once to pick up the latest build.
+      // Without saving the reload time, another failed load would reload forever.
+      return
     }
 
     event?.preventDefault?.()
