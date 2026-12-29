@@ -43,6 +43,12 @@ input {
   font: inherit;
 }
 
+/* Headings are focused programmatically on page change (tabIndex={-1});
+   that focus is for screen readers, so don't draw an outline for it. */
+[tabindex='-1']:focus {
+  outline: none;
+}
+
 /* Scroll-reveal animations (used with useRevealOnScroll) */
 .reveal {
   opacity: 0;

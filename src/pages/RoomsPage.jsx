@@ -98,7 +98,7 @@ function RoomsPage() {
           </dialog>
         ) : null}
       </header>
-      <h1 className="reveal">Select a Room</h1>
+      <h1 tabIndex={-1} className="reveal">Select a Room</h1>
       <SaveWarning saveResult={saveResult} />
       <div className="rooms-grid">
         {rooms.map((room, index) => {
